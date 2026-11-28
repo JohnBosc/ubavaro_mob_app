@@ -13,11 +13,11 @@ class Config {
     screenHeight = mediaQueryData!.size.height;
   }
 
-  static get widthSize {
+  static double? get widthSize {
     return screenWidth;
   }
 
-  static get heightSize {
+  static double? get heightSize {
     return screenHeight;
   }
 
@@ -41,4 +41,24 @@ class Config {
   );
 
   static const primaryColor = Colors.teal;
+}
+
+String capitalizeFirstAndLastWord(String input) {
+  final words = input.trim().split(RegExp(r'\s+'));
+  if (words.isEmpty) return input;
+  if (words.length == 1) {
+    final w = words.first;
+    return w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase();
+  }
+  // First word: capitalize first letter
+  final first = words.first;
+  words[0] = first.isEmpty
+      ? first
+      : first[0].toUpperCase() + first.substring(1).toLowerCase();
+  // Last word: capitalize first letter
+  final last = words.last;
+  words[words.length - 1] = last.isEmpty
+      ? last
+      : last[0].toUpperCase() + last.substring(1).toLowerCase();
+  return words.join(' ');
 }
