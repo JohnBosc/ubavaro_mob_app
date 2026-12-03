@@ -32,11 +32,11 @@ class _AuthPageState extends State<AuthPage> {
               Text(
                 AppText.enText['welcome_text']!,
                 style: const TextStyle(
-                  fontSize: 36,
+                  fontSize: 26,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              Config.spaceSmall,
+              Config.spaceMedium,
               Row(
                 children: <Widget>[
                   Text(
@@ -63,7 +63,7 @@ class _AuthPageState extends State<AuthPage> {
                 ],
               ),
 
-              Config.spaceMedium,
+              Config.spaceSmall,
               const LoginForm(),
               Config.spaceSmall,
               Center(

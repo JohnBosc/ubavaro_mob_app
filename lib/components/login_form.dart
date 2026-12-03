@@ -102,7 +102,9 @@ class _LoginFormState extends State<LoginForm> {
             width: double.infinity,
             height: 40,
             title: 'Login',
-            onPressed: () {},
+            onPressed: () {
+              Navigator.of(context).pushNamed('main');
+            },
             disable: false,
           ),
         ],
