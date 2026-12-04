@@ -22,9 +22,21 @@ class Config {
   }
 
   //define spacing height
-  static const spaceSmall = SizedBox(height: 25);
-  static final spaceMedium = SizedBox(height: screenHeight! * 0.05);
-  static final spaceBig = SizedBox(height: screenHeight! * 0.08);
+  // ── Responsive vertical spacers ──────────────────────────────
+  static Widget spaceSmall(BuildContext context) {
+    final h = MediaQuery.of(context).size.height;
+    return SizedBox(height: h * 0.012); // ~10px on a 800px-tall phone
+  }
+
+  static Widget spaceMedium(BuildContext context) {
+    final h = MediaQuery.of(context).size.height;
+    return SizedBox(height: h * 0.024); // ~20px
+  }
+
+  static Widget spaceBig(BuildContext context) {
+    final h = MediaQuery.of(context).size.height;
+    return SizedBox(height: h * 0.048); // ~40px
+  }
 
   //textform field border
   static const OutlinedBorder = OutlineInputBorder(

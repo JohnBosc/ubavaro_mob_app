@@ -50,7 +50,7 @@ class _LoginFormState extends State<LoginForm> {
               ),
             ),
           ),
-          Config.spaceSmall,
+          Config.spaceSmall(context),
           TextFormField(
             controller: _securityCodeController,
             keyboardType:
@@ -97,7 +97,7 @@ class _LoginFormState extends State<LoginForm> {
               ),
             ),
           ),
-          Config.spaceSmall,
+          Config.spaceSmall(context),
           Button(
             width: double.infinity,
             height: 40,

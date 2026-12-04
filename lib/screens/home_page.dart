@@ -67,7 +67,7 @@ class _HomePageState extends State<HomePage> {
                   children: <Widget>[
                     Image.asset(
                       'assets/ubavaro_app.png',
-                      height: 32,
+                      height: 25,
                       fit: BoxFit.contain,
                       errorBuilder: (_, e, __) {
                         debugPrint('Icon error: $e');
@@ -103,7 +103,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(width: 8),
                         const CircleAvatar(
-                          radius: 25,
+                          radius: 22,
                           backgroundImage: AssetImage(
                             'assets/profiles/user.png',
                           ),
@@ -114,7 +114,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: Config.spaceMedium),
+            SliverToBoxAdapter(child: Config.spaceMedium(context)),
 
             // ── Time + date (scrolls away) ─────────────────────────────
             SliverToBoxAdapter(
@@ -123,13 +123,13 @@ class _HomePageState extends State<HomePage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: const <Widget>[
-                    Text('01:14 AM', style: TextStyle(fontSize: 16)),
+                    Text('', style: TextStyle(fontSize: 16)),
                     Text('Wed - Dec 02, 2026', style: TextStyle(fontSize: 14)),
                   ],
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: Config.spaceSmall),
+            SliverToBoxAdapter(child: Config.spaceSmall(context)),
 
             // ── SEARCH BAR — pins when it hits the top ─────────────────
             SliverPersistentHeader(
@@ -148,7 +148,7 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 12),
                   const AdvertSlider(),
                   const SizedBox(height: 24),
-                  Config.spaceSmall,
+                  Config.spaceSmall(context),
 
                   // Module listing
                   SizedBox(
@@ -170,8 +170,9 @@ class _HomePageState extends State<HomePage> {
                                 FaIcon(
                                   module[index]['icon'],
                                   color: Colors.white,
+                                  size: 16, // 👈 match the text size
                                 ),
-                                const SizedBox(width: 20),
+                                const SizedBox(width: 8), // 👈 tighter gap
                                 Text(
                                   module[index]['module'],
                                   style: const TextStyle(
@@ -186,7 +187,7 @@ class _HomePageState extends State<HomePage> {
                       }),
                     ),
                   ),
-                  Config.spaceSmall,
+                  Config.spaceSmall(context),
 
                   // "Posts" + "Display all Routes"
                   Row(
@@ -218,7 +219,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ],
                   ),
-                  Config.spaceSmall,
+                  Config.spaceSmall(context),
 
                   // Route card, Make route card automatically disappears 5 days after arrival date
                   RouteCard(
@@ -237,7 +238,7 @@ class _HomePageState extends State<HomePage> {
 
                   const SizedBox(height: 24),
 
-                  Config.spaceSmall,
+                  Config.spaceSmall(context),
 
                   // Route card, Make route card automatically disappears 5 days after arrival date
                   RouteCard(

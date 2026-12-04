@@ -59,9 +59,9 @@ class _MainLayoutState extends State<MainLayout> {
         onPageChanged: (value) {
           setState(() => currentPage = value);
         },
-        children: const <Widget>[
+        children: <Widget>[
           HomePage(), // 0
-          MessagePage(), // 1
+          MessagePage(onBackToHome: () => _goTo(_kHome)),
           RoutePage(), // 2
           OfferPage(), // 3
           CommunityPage(), // 4

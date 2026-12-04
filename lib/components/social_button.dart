@@ -14,9 +14,9 @@ class SocialButton extends StatelessWidget {
 
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        side: const BorderSide(
+        side: BorderSide(
           width: 1,
-          color: Color.fromARGB(255, 28, 25, 23),
+          color: Colors.grey.shade300, // 👈 grey border instead of black
         ),
       ),
       onPressed: () {},
