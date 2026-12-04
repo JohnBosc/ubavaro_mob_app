@@ -27,6 +27,11 @@ class _MainLayoutState extends State<MainLayout> {
   static const int _kOffers = 3;
   static const int _kCommunity = 4;
 
+  // int get unreadMessages => null;
+  // int get unseenOffers => null;
+  int unreadMessages = 3; // example initial values
+  int unseenOffers = 5;
+
   void _goTo(int page) {
     setState(() => currentPage = page);
     _page.animateToPage(
@@ -67,7 +72,7 @@ class _MainLayoutState extends State<MainLayout> {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 64, // 👈 bounds the bar height
+            height: 64, // bounds the bar height
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
@@ -84,6 +89,7 @@ class _MainLayoutState extends State<MainLayout> {
                     label: 'Messages',
                     selected: currentPage == _kMessages,
                     onTap: () => _goTo(_kMessages),
+                    badgeCount: unreadMessages, //int field in your State
                   ),
 
                   // Center: Create — big, elevated, opens a modal
@@ -94,6 +100,7 @@ class _MainLayoutState extends State<MainLayout> {
                     label: 'Offers',
                     selected: currentPage == _kOffers,
                     onTap: () => _goTo(_kOffers),
+                    badgeCount: unseenOffers, //int field in your State
                   ),
                   _NavItem(
                     icon: FontAwesomeIcons.users,
@@ -119,16 +126,17 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.badgeCount = 0, // new
   });
 
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
-    // Teal when selected; otherwise onSurface (black in light, white in dark).
     final color = selected
         ? Config.primaryColor
         : Theme.of(context).colorScheme.onSurface;
@@ -142,7 +150,39 @@ class _NavItem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FaIcon(icon, size: 22, color: color),
+              // Stack so the badge can sit over the icon
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  FaIcon(icon, size: 22, color: color),
+                  if (badgeCount > 0)
+                    Positioned(
+                      right: -6,
+                      top: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        constraints: const BoxConstraints(minWidth: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          badgeCount > 99 ? '99+' : '$badgeCount',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: 2),
               Text(
                 label,
