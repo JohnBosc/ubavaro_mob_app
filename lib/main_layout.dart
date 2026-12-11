@@ -17,9 +17,8 @@ class MainLayout extends StatefulWidget {
 
 class _MainLayoutState extends State<MainLayout> {
   int currentPage = 0;
-  final PageController _page = PageController();
 
-  // Page indices — keep these in one place so the PageView and
+  // Page indices — keep these in one place so the IndexedStack and
   // the bottom bar can never drift out of sync.
   static const int _kHome = 0;
   static const int _kMessages = 1;
@@ -27,52 +26,42 @@ class _MainLayoutState extends State<MainLayout> {
   static const int _kOffers = 3;
   static const int _kCommunity = 4;
 
-  // int get unreadMessages => null;
-  // int get unseenOffers => null;
-  int unreadMessages = 3; // example initial values
+  int unreadMessages = 3;
   int unseenOffers = 5;
 
+  // 👇 No PageController, no animation — just an instant switch.
   void _goTo(int page) {
+    if (page == currentPage) return;
     setState(() => currentPage = page);
-    _page.animateToPage(
-      page,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeInOut,
-    );
   }
 
   void _openCreate() {
-    // Create is an action, not a tab — show a modal or push a screen.
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
       builder: (_) => const _CreateSheet(),
     );
-    // Or: Navigator.push(context, MaterialPageRoute(builder: (_) => const CreatePage()));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: PageView(
-        controller: _page,
-        onPageChanged: (value) {
-          setState(() => currentPage = value);
-        },
+      body: IndexedStack(
+        index: currentPage,
         children: <Widget>[
           HomePage(), // 0
-          MessagePage(onBackToHome: () => _goTo(_kHome)),
+          MessagePage(onBackToHome: () => _goTo(_kHome)), // 1
           RoutePage(), // 2
           OfferPage(), // 3
           CommunityPage(), // 4
         ],
       ),
       bottomNavigationBar: Container(
-        color: Colors.transparent, // transparent bar
+        color: Colors.transparent,
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 64, // bounds the bar height
+            height: 64,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
@@ -89,18 +78,15 @@ class _MainLayoutState extends State<MainLayout> {
                     label: 'Messages',
                     selected: currentPage == _kMessages,
                     onTap: () => _goTo(_kMessages),
-                    badgeCount: unreadMessages, //int field in your State
+                    badgeCount: unreadMessages,
                   ),
-
-                  // Center: Create — big, elevated, opens a modal
                   _CreateButton(onTap: _openCreate),
-
                   _NavItem(
                     icon: FontAwesomeIcons.tag,
                     label: 'Offers',
                     selected: currentPage == _kOffers,
                     onTap: () => _goTo(_kOffers),
-                    badgeCount: unseenOffers, //int field in your State
+                    badgeCount: unseenOffers,
                   ),
                   _NavItem(
                     icon: FontAwesomeIcons.users,
@@ -118,7 +104,7 @@ class _MainLayoutState extends State<MainLayout> {
   }
 }
 
-// ── Bottom-bar items ────────────────────────────────────────────────────
+// ── Bottom-bar items (unchanged) ────────────────────────────────────────
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
@@ -126,7 +112,7 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.badgeCount = 0, // new
+    this.badgeCount = 0,
   });
 
   final IconData icon;
@@ -150,7 +136,6 @@ class _NavItem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Stack so the badge can sit over the icon
               Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -233,7 +218,6 @@ class _CreateButton extends StatelessWidget {
   }
 }
 
-// Placeholder for whatever the Create button should open.
 class _CreateSheet extends StatelessWidget {
   const _CreateSheet();
 

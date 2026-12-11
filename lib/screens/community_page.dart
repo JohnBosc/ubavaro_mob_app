@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:ubavaro_mob_app/utils/config.dart';
 
 class CommunityPage extends StatefulWidget {
@@ -11,7 +14,7 @@ class CommunityPage extends StatefulWidget {
 enum _PostCategory { general, scamAlert, exchangeRate }
 
 class _Post {
-  const _Post({
+  _Post({
     required this.author,
     required this.time,
     required this.content,
@@ -19,6 +22,7 @@ class _Post {
     this.avatarAsset = '',
     this.likes = 0,
     this.comments = 0,
+    this.image,
   });
 
   final String author;
@@ -26,15 +30,22 @@ class _Post {
   final String content;
   final _PostCategory category;
   final String avatarAsset;
-  final int likes;
-  final int comments;
+  int likes;
+  int comments;
+  final XFile? image; // optional attached picture
 }
 
 class _CommunityPageState extends State<CommunityPage> {
   int _selectedCategory =
       0; // 0 = All, 1 = General, 2 = Scam Alert, 3 = Exchange Rate
 
-  final List<_Post> _posts = const [
+  // ── Composer state ──────────────────────────────────────────────
+  final TextEditingController _postController = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
+  XFile? _attachedImage;
+  _PostCategory _composerCategory = _PostCategory.general; // default category
+
+  final List<_Post> _posts = [
     _Post(
       author: 'Jean Bosco',
       time: '10 min ago',
@@ -89,6 +100,13 @@ class _CommunityPageState extends State<CommunityPage> {
     ),
   ];
 
+  @override
+  void dispose() {
+    _postController.dispose();
+    super.dispose();
+  }
+
+  // ── Filtering ──────────────────────────────────────────────────
   List<_Post> get _filteredPosts {
     if (_selectedCategory == 0) return _posts;
     final target = _categoryForIndex(_selectedCategory);
@@ -120,9 +138,54 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
+  // ── Composer actions ───────────────────────────────────────────
+  Future<void> _pickImage() async {
+    final file = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 1600,
+    );
+    if (file != null) setState(() => _attachedImage = file);
+  }
+
+  void _submitPost() {
+    final text = _postController.text.trim();
+    if (text.isEmpty && _attachedImage == null) {
+      _showSnack('Write something or attach a picture first.');
+      return;
+    }
+
+    final newPost = _Post(
+      author: 'You',
+      time: 'Just now',
+      content: text,
+      category: _composerCategory,
+      avatarAsset: 'assets/profiles/user.png',
+      image: _attachedImage,
+    );
+
+    setState(() {
+      _posts.insert(0, newPost); // newest first
+      _postController.clear();
+      _attachedImage = null;
+      _composerCategory = _PostCategory.general;
+      _selectedCategory = 0; // jump to All so the new post is visible
+    });
+
+    FocusScope.of(context).unfocus();
+    _showSnack('Posted!');
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     Config().init(context);
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -142,14 +205,16 @@ class _CommunityPageState extends State<CommunityPage> {
       ),
       body: Column(
         children: [
-          // ── Category chips ─────────────────────────────────────────
+          // ── Composer: "Post something" ──────────────────────────
+          _composer(),
+          const Divider(height: 1, thickness: 0.5),
+
+          // ── Category filter chips ───────────────────────────────
           SizedBox(
-            height: 36,
+            height: 40,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 15),
-              // 👇 centers each chip vertically within the 36px height
-              itemExtent: null,
               children: [
                 _centeredChip(
                   _CategoryChip(
@@ -185,9 +250,9 @@ class _CommunityPageState extends State<CommunityPage> {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
-          // ── Post feed ──────────────────────────────────────────────
+          // ── Post feed ───────────────────────────────────────────
           Expanded(
             child: _filteredPosts.isEmpty
                 ? Center(
@@ -210,14 +275,152 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
+  // ── Composer widget ────────────────────────────────────────────
+  Widget _composer() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(15, 8, 15, 10),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Category selector row
+            Row(
+              children: [
+                const Icon(Icons.sell_outlined, size: 16, color: Colors.grey),
+                const SizedBox(width: 6),
+                const Text(
+                  'Category:',
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<_PostCategory>(
+                  value: _composerCategory,
+                  underline: const SizedBox.shrink(),
+                  isDense: true,
+                  items: const [
+                    DropdownMenuItem(
+                      value: _PostCategory.general,
+                      child: Text('General', style: TextStyle(fontSize: 13)),
+                    ),
+                    DropdownMenuItem(
+                      value: _PostCategory.scamAlert,
+                      child: Text('Scam Alert', style: TextStyle(fontSize: 13)),
+                    ),
+                    DropdownMenuItem(
+                      value: _PostCategory.exchangeRate,
+                      child: Text(
+                        'Exchange Rate',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _composerCategory = v);
+                  },
+                ),
+              ],
+            ),
+
+            // Text field
+            TextField(
+              controller: _postController,
+              minLines: 1,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                hintText: 'Post something…',
+                border: InputBorder.none,
+                isDense: true,
+              ),
+            ),
+
+            // Attached image preview
+            if (_attachedImage != null) ...[
+              const SizedBox(height: 6),
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
+                      File(_attachedImage!.path),
+                      width: double.infinity,
+                      height: 140,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: GestureDetector(
+                      onTap: () => setState(() => _attachedImage = null),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+
+            const SizedBox(height: 6),
+            // Action row: attach image + Post button
+            Row(
+              children: [
+                IconButton(
+                  onPressed: _pickImage,
+                  tooltip: 'Attach picture',
+                  icon: Icon(Icons.image_outlined, color: Colors.grey.shade700),
+                ),
+                const Spacer(),
+                SizedBox(
+                  height: 34,
+                  child: ElevatedButton(
+                    onPressed: _submitPost,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Config.primaryColor,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                    ),
+                    child: const Text(
+                      'Post',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _centeredChip(Widget child) {
-    return Center(
-      child: child,
-    ); // centers the chip vertically + horizontally in its slot
+    return Center(child: child);
   }
 }
 
-// ── Category chip (same visual as Messages/Offers pages) ────────────────
+// ── Category chip ───────────────────────────────────────────────────────
 
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
@@ -271,7 +474,7 @@ class _PostCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: avatar + author + time + category badge
+          // Header
           Row(
             children: [
               _buildAvatar(),
@@ -304,18 +507,33 @@ class _PostCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // Body
-          Text(
-            post.content,
-            style: const TextStyle(
-              fontSize: 14,
-              color: Colors.black87,
-              height: 1.35,
+          // Body text
+          if (post.content.isNotEmpty)
+            Text(
+              post.content,
+              style: const TextStyle(
+                fontSize: 14,
+                color: Colors.black87,
+                height: 1.35,
+              ),
             ),
-          ),
+
+          // Attached image
+          if (post.image != null) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(
+                File(post.image!.path),
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ],
+
           const SizedBox(height: 12),
 
-          // Footer: likes + comments
+          // Footer
           Row(
             children: [
               _ActionChip(
@@ -363,7 +581,7 @@ class _PostCard extends StatelessWidget {
   }
 }
 
-// ── Category badge on each post ─────────────────────────────────────────
+// ── Category badge ──────────────────────────────────────────────────────
 
 class _CategoryBadge extends StatelessWidget {
   const _CategoryBadge({required this.category});
@@ -406,7 +624,7 @@ class _CategoryBadge extends StatelessWidget {
   }
 }
 
-// ── Footer action chip (like / comment) ─────────────────────────────────
+// ── Action chip ─────────────────────────────────────────────────────────
 
 class _ActionChip extends StatelessWidget {
   const _ActionChip({

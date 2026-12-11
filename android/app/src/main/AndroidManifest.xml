@@ -42,4 +42,14 @@
             <data android:mimeType="text/plain"/>
         </intent>
     </queries>
+    <!-- Needed for internet access -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Needed for Android 11+ to open https links -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
 </manifest>
