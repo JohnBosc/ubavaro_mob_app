@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:ubavaro_mob_app/utils/config.dart';
 
 class OrderOnlinePage extends StatefulWidget {
@@ -20,6 +21,29 @@ class _OnlinePlatform {
   final String url;
 }
 
+// ── City suggestion model ───────────────────────────────────────────────
+class CityOption {
+  const CityOption(this.city, this.country);
+  final String city;
+  final String country;
+
+  String get label => '$city, $country';
+}
+
+const List<CityOption> kCities = [
+  CityOption('Manila', 'Philippines'),
+  CityOption('Cebu', 'Philippines'),
+  CityOption('Davao', 'Philippines'),
+  CityOption('Quezon City', 'Philippines'),
+  CityOption('Yaounde', 'Cameroon'),
+  CityOption('Douala', 'Cameroon'),
+  CityOption('Kribi', 'Cameroon'),
+  CityOption('Bafoussam', 'Cameroon'),
+  CityOption('Paris', 'France'),
+  CityOption('London', 'UK'),
+  CityOption('Guangzhou', 'China'),
+];
+
 class _OrderOnlinePageState extends State<OrderOnlinePage> {
   final TextEditingController _searchController = TextEditingController();
 
@@ -30,6 +54,11 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
   final TextEditingController _cityController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _detailsController = TextEditingController();
+
+  // Persistent focus nodes — needed for instant city suggestions.
+  final FocusNode _cityFocus = FocusNode();
+
+  CityOption? _selectedCity;
 
   String _selectedCountryCode = '+63'; // Philippines default
   static const List<String> _countryCodes = [
@@ -60,7 +89,7 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
     _OnlinePlatform(
       name: 'SHEIN Philippines',
       iconPath: 'assets/platforms/shein.png',
-      url: 'https://www.shein.com.ph',
+      url: 'https://ph.shein.com',
     ),
   ];
 
@@ -71,12 +100,12 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
       c.dispose();
     }
     _cityController.dispose();
+    _cityFocus.dispose();
     _phoneController.dispose();
     _detailsController.dispose();
     super.dispose();
   }
 
-  // ── Filtered platforms (search by platform name) ────────────────
   List<_OnlinePlatform> get _filteredPlatforms {
     final query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) return _platforms;
@@ -85,11 +114,25 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
         .toList();
   }
 
-  // ── Actions ─────────────────────────────────────────────────────
-  void _openPlatform(_OnlinePlatform platform) {
-    // Replace with url_launcher when ready:
-    // launchUrl(Uri.parse(platform.url), mode: LaunchMode.externalApplication);
-    debugPrint('Open ${platform.name} → ${platform.url}');
+  // ── Open the platform in the device browser / app ───────────────
+  Future<void> _openPlatform(_OnlinePlatform platform) async {
+    final uri = Uri.tryParse(platform.url);
+    if (uri == null) {
+      _showSnack('Invalid URL for ${platform.name}');
+      return;
+    }
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication, // 👈 hands off to the OS
+      );
+      if (!launched) {
+        _showSnack('Could not open ${platform.name}');
+      }
+    } catch (e) {
+      debugPrint('launchUrl error: $e');
+      _showSnack('Could not open ${platform.name}');
+    }
   }
 
   void _addLinkField() {
@@ -129,6 +172,7 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
     final payload = {
       'links': links,
       'destinationCity': city,
+      'destinationCountry': _selectedCity?.country,
       'whatsapp': '$_selectedCountryCode $phone',
       'details': details,
     };
@@ -155,7 +199,6 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
         scrolledUnderElevation: 0,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        // Default leading = back button → returns to Home.
         iconTheme: const IconThemeData(color: Colors.black),
         title: const Text(
           'Order Online',
@@ -213,12 +256,10 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
           ),
           const Divider(height: 1, thickness: 0.5),
 
-          // ── Scrollable content ──────────────────────────────────
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(15, 12, 15, 24),
               children: [
-                // Platform section title
                 const Text(
                   'Shop from',
                   style: TextStyle(
@@ -229,7 +270,6 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
                 ),
                 const SizedBox(height: 10),
 
-                // Platform tiles — filtered by typed platform name
                 if (filtered.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -260,7 +300,6 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
                 const Divider(height: 1, thickness: 0.5),
                 const SizedBox(height: 16),
 
-                // ── Article order form ───────────────────────────
                 const Text(
                   'Order from an article link',
                   style: TextStyle(
@@ -271,7 +310,6 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
                 ),
                 const SizedBox(height: 12),
 
-                // Article link fields (dynamic)
                 ...List.generate(_linkControllers.length, (i) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -299,7 +337,6 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
                   );
                 }),
 
-                // + Add another article link
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -310,15 +347,10 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
                 ),
                 const SizedBox(height: 8),
 
-                // Destination city
-                _FormField(
-                  label: 'Destination city',
-                  hint: 'e.g. Manila',
-                  controller: _cityController,
-                ),
+                // ── Destination city with autocomplete ───────────
+                _cityAutocompleteField(),
                 const SizedBox(height: 10),
 
-                // WhatsApp number with country code
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -359,7 +391,6 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
                 ),
                 const SizedBox(height: 10),
 
-                // Additional details
                 _FormField(
                   label: 'Additional details',
                   hint: 'Size, color, quantity, notes…',
@@ -368,7 +399,6 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
                 ),
                 const SizedBox(height: 20),
 
-                // Submit
                 SizedBox(
                   height: 48,
                   child: ElevatedButton(
@@ -394,18 +424,116 @@ class _OrderOnlinePageState extends State<OrderOnlinePage> {
           ),
         ],
       ),
-      // ── Blank bottom navigation bar ───────────────────────────
       bottomNavigationBar: Builder(
         builder: (context) {
-          // Height of the system bottom inset (home indicator / gesture bar / nav bar).
           final bottomInset = MediaQuery.paddingOf(context).bottom;
-
           return SizedBox(
-            height: bottomInset, // 👈 exactly the device's bottom bar height
+            height: bottomInset,
             child: const ColoredBox(color: Colors.transparent),
           );
         },
       ),
+    );
+  }
+
+  // ── Destination city autocomplete ───────────────────────────────
+  Widget _cityAutocompleteField() {
+    return RawAutocomplete<CityOption>(
+      textEditingController: _cityController,
+      focusNode: _cityFocus,
+      optionsBuilder: (TextEditingValue value) {
+        final q = value.text.trim().toLowerCase();
+        if (q.isEmpty) return const Iterable<CityOption>.empty();
+        return kCities.where(
+          (c) =>
+              c.city.toLowerCase().contains(q) ||
+              c.country.toLowerCase().contains(q) ||
+              c.label.toLowerCase().contains(q),
+        );
+      },
+      displayStringForOption: (c) => c.label,
+      onSelected: (c) {
+        setState(() => _selectedCity = c);
+        _cityController.text = c.label;
+      },
+      fieldViewBuilder: (context, textController, node, onFieldSubmitted) {
+        return TextFormField(
+          controller: textController,
+          focusNode: node,
+          onChanged: (_) => setState(() {
+            // If the user edits the text away from the chosen city,
+            // clear the stored selection so the payload stays accurate.
+            if (_selectedCity != null &&
+                textController.text != _selectedCity!.label) {
+              _selectedCity = null;
+            }
+          }),
+          decoration: InputDecoration(
+            labelText: 'Destination city',
+            hintText: 'Start typing a city…',
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Config.primaryColor),
+            ),
+            suffixIcon: textController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () {
+                      textController.clear();
+                      setState(() => _selectedCity = null);
+                    },
+                  )
+                : null,
+          ),
+          onFieldSubmitted: (_) => onFieldSubmitted(),
+        );
+      },
+      optionsViewBuilder: (context, onSelected, options) {
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 6,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220, maxWidth: 360),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (context, i) {
+                  final c = options.elementAt(i);
+                  return ListTile(
+                    dense: true,
+                    title: Text(c.city),
+                    subtitle: Text(
+                      c.country,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    onTap: () => onSelected(c),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
